@@ -1,0 +1,43 @@
+# Only the files and folders named here can be added. Everything else in this
+# folder is ignored, so textbook exports, photos and logs cannot slip in.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/pyproject.toml
+!/build_exe.ps1
+!/run_app.py
+!/eval/
+!/examples/
+!/tests/
+!/verifier/
+
+# The rest also applies inside the allowed folders.
+data/
+build/
+dist/
+corpus/
+*.spec
+*.exe
+*.db
+*.db-*
+*.jsonl
+*.log
+*.tsv
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.egg-info/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.env
+.env.*
+.vscode/
+.idea/
+.claude/
+Thumbs.db
+desktop.ini

@@ -1,0 +1,7 @@
+# one seeded sign slip on line 4
+f = \mu_k m g
+f = 0.20 \cdot 2.0 \cdot 9.8 = 3.92 N
+F_{net} = F - f
+F_{net} = 10 + 3.92 = 13.92 N
+a = \frac{F_{net}}{m} = 6.96 m/s^2
+\boxed{a = 6.96 m/s^2}

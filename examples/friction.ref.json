@@ -1,0 +1,3 @@
+{"trust": "consensus",
+ "milestones": [{"name": "friction", "numeric_value": 3.92, "unit": "N"}, {"name": "net force", "numeric_value": 6.08, "unit": "N"}],
+ "final": {"numeric_value": 3.04, "unit": "m/s^2"}}

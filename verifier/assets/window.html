@@ -1,0 +1,171 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Work Verifier</title>
+<link rel="stylesheet" href="katex/katex.min.css">
+<script src="katex/katex.min.js"></script>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+  :root {
+    --bg: #15171a; --fg: #e6e8eb; --dim: #8a9099; --line: #2a2e34;
+    --good: #3fb97a; --warn: #e0a83a; --bad: #ef5b5b; --gray: #7c828c; --hi: #2f6fd6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font: 12px/1.35 "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+  #wrap { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; height: 100%; }
+  #top { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .04em; }
+  .lbl { color: var(--dim); }
+  .bar { flex: 1; height: 9px; background: var(--line); border-radius: 2px; overflow: hidden; min-width: 60px; }
+  .fill { height: 100%; width: 0; background: var(--good); transition: width .25s, background .25s; }
+  .gray .fill { background: var(--gray) !important; }
+  #conf { width: 30px; font-variant-numeric: tabular-nums; }
+  #comp { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  #flags div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; padding: 0 2px; border-radius: 3px; }
+  #flags div:hover, #flags div.pinned { background: var(--line); }
+  .bad { color: var(--bad); } .warn { color: var(--warn); } .good { color: var(--good); } .grayt { color: var(--gray); }
+  #watch { color: var(--warn); font-size: 11px; }
+  #strip { margin-top: auto; border-top: 1px solid var(--line); padding-top: 5px; display: flex; gap: 8px;
+    align-items: center; min-height: 34px; }
+  #strip .ln { color: var(--dim); font-size: 11px; }
+  #math { flex: 1; overflow: hidden; white-space: nowrap; font-size: 15px; }
+  #math.unsure { opacity: .45; }
+  #math [data-r] { border-bottom: 1px dashed var(--hi); cursor: pointer; }
+  #math [data-r].on { background: rgba(47,111,214,.35); }
+  #pop { position: fixed; display: none; background: #22262c; border: 1px solid #3a404a; border-radius: 4px;
+    padding: 3px; z-index: 9; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  #pop div { padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 14px; }
+  #pop div:hover { background: var(--hi); }
+  #status { color: var(--dim); font-size: 11px; }
+  #camtog { cursor: pointer; padding: 0 3px; border-radius: 3px; white-space: nowrap; }
+  #camtog:hover, #camtog.open { background: var(--line); color: var(--fg); }
+  #camtog i { font-style: normal; font-size: 8px; vertical-align: 1px; }
+  #cam { display: none; }
+  #cam img { display: block; max-width: 100%; max-height: calc(100vh - 150px); width: auto; height: auto;
+    margin: 0 auto; border-radius: 3px; background: #000; cursor: crosshair; }
+  #caminfo { color: var(--dim); font-size: 10px; text-align: right; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .katex { color: var(--fg); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="top">
+    <span class="lbl">CONFIDENCE</span><div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+    <span id="conf">—</span><span class="lbl">COMPLETE</span><span id="comp">—</span>
+    <span class="lbl" id="camtog" title="camera view (C)">CAM <i>▼</i></span>
+  </div>
+  <div id="cam"><img id="camimg" alt=""><div id="caminfo"></div></div>
+  <div id="flags"></div>
+  <div id="watch"></div>
+  <div id="status"></div>
+  <div id="strip"><span class="ln" id="ln"></span><span id="math"></span></div>
+</div>
+<div id="pop"></div>
+<script>
+let P = null, hover = null, pinned = null, bridge = null;
+if (window.QWebChannel && window.qt) new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; bridge.ready(); });
+
+function update(p) { P = p; render(); }
+
+function camFrame(b64) { document.getElementById('camimg').src = 'data:image/jpeg;base64,' + b64; }
+document.getElementById('camtog').onclick = () => { if (bridge) bridge.toggle_camera(); };
+document.getElementById('camimg').onclick = e => {   // page corners, as fractions of the image
+  const r = e.target.getBoundingClientRect();
+  if (bridge && r.width && r.height) bridge.corner((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+};
+
+function tone(c) { return c >= 0.7 ? 'var(--good)' : c >= 0.4 ? 'var(--warn)' : 'var(--bad)'; }
+
+function render() {
+  if (!P) return;
+  const bar = document.getElementById('bar'), fill = document.getElementById('fill');
+  bar.classList.toggle('gray', P.gray || P.conf === null);
+  fill.style.width = P.conf === null ? '0' : (P.conf * 100) + '%';
+  fill.style.background = P.conf === null ? '' : tone(P.conf);
+  document.getElementById('conf').textContent = P.conf === null ? '—' : P.conf.toFixed(2);
+  document.getElementById('comp').textContent = P.comp;
+  const tog = document.getElementById('camtog');
+  tog.innerHTML = P.cam ? 'CAM <i>▲</i>' : 'CAM <i>▼</i>';
+  tog.classList.toggle('open', !!P.cam);
+  document.getElementById('cam').style.display = P.cam ? 'block' : 'none';
+  document.getElementById('caminfo').textContent = P.cam_info || '';
+  if (!P.cam) document.getElementById('camimg').removeAttribute('src');
+  const fl = document.getElementById('flags');
+  fl.innerHTML = '';
+  P.flags.forEach(f => {
+    const d = document.createElement('div');
+    d.textContent = f.text;
+    d.className = (f.tone === 'gray' ? 'grayt' : f.tone) + (pinned === f.line ? ' pinned' : '');
+    d.onmouseenter = () => { hover = f.line; strip(); };
+    d.onmouseleave = () => { hover = null; strip(); };
+    d.onclick = () => { pinned = pinned === f.line ? null : f.line; if (bridge) bridge.select(pinned || 0); render(); };
+    fl.appendChild(d);
+  });
+  document.getElementById('watch').textContent = P.watch || '';
+  document.getElementById('status').textContent = P.status.join(' · ');
+  strip();
+}
+
+function shownLine() { return hover || pinned || P.latest; }
+
+function wrapped(t) {
+  let s = t.latex, out = '', i = 0;
+  t.alts.forEach((r, k) => {
+    if (r.start < i) return;
+    out += s.slice(i, r.start) + '\\htmlData{r=' + k + '}{' + s.slice(r.start, r.end) + '}';
+    i = r.end;
+  });
+  return out + s.slice(i);
+}
+
+function strip() {
+  const st = document.getElementById('strip'), m = document.getElementById('math');
+  st.style.display = P && P.strip ? 'flex' : 'none';
+  if (!P || !P.strip) return;
+  const no = shownLine(), t = no ? P.transcripts[String(no)] : null;
+  document.getElementById('ln').textContent = no ? 'L' + no : '';
+  m.classList.toggle('unsure', !!(t && t.unsure));
+  if (!t) { m.textContent = ''; return; }
+  const opts = { throwOnError: true, strict: false, displayMode: false };
+  try {
+    katex.render('\\displaystyle ' + wrapped(t), m, Object.assign({ trust: c => c.command === '\\htmlData' }, opts));
+  } catch (e) {
+    try { katex.render('\\displaystyle ' + t.latex, m, opts); } catch (e2) { m.textContent = t.latex; }
+  }
+  m.querySelectorAll('[data-r]').forEach(el => {
+    const r = t.alts[+el.dataset.r];
+    el.onmouseenter = () => showPop(el, no, r);
+  });
+}
+
+function showPop(el, no, r) {
+  const pop = document.getElementById('pop');
+  document.querySelectorAll('#math [data-r]').forEach(x => x.classList.remove('on'));
+  el.classList.add('on');
+  pop.innerHTML = '';
+  r.options.forEach(o => {
+    const d = document.createElement('div');
+    try { katex.render(o.latex, d, { throwOnError: true, strict: false }); } catch (e) { d.textContent = o.latex; }
+    d.onclick = () => { pop.style.display = 'none'; if (bridge) bridge.pick(no, r.start, r.end, o.latex); };
+    pop.appendChild(d);
+  });
+  const b = el.getBoundingClientRect();
+  pop.style.display = 'block';
+  const h = pop.offsetHeight;
+  pop.style.left = Math.max(2, Math.min(b.left, window.innerWidth - pop.offsetWidth - 2)) + 'px';
+  pop.style.top = (b.top - h - 4 > 0 ? b.top - h - 4 : b.bottom + 4) + 'px';
+  pop.onmouseleave = hidePop;
+}
+
+function hidePop() {
+  document.getElementById('pop').style.display = 'none';
+  document.querySelectorAll('#math [data-r]').forEach(x => x.classList.remove('on'));
+}
+document.getElementById('strip').addEventListener('mouseleave', e => {
+  const pop = document.getElementById('pop');
+  if (!pop.contains(e.relatedTarget)) hidePop();
+});
+</script>
+</body>
+</html>
